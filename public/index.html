@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>JE Impermeabilização | Soluções em Construção Civil</title>
+  <!-- Carregamento do Tailwind CSS para estilização rápida e responsiva -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap" rel="stylesheet">
+  <style>
+    /* Define a fonte Inter como padrão e permite rolagem suave */
+    body {
+      font-family: 'Inter', sans-serif;
+      scroll-behavior: smooth;
+      background-color: #f7f9fc;
+      /* Fundo levemente cinza/azul */
+    }
+
+    /* Estilos personalizados para o degradê do Hero */
+    .hero-bg {
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+    }
+
+    /* Cor primária baseada nas cores do logo (Azul Escuro/Marinho) */
+    .text-je-primary {
+      color: #1e3a8a;
+    }
+
+    .bg-je-primary {
+      background-color: #1e3a8a;
+    }
+
+    .border-je-primary {
+      border-color: #1e3a8a;
+    }
+
+    /* Cor de destaque (Laranja/Ocre, como visto no logo da Reformx) */
+    .text-je-accent {
+      color: #f97316;
+    }
+
+    .bg-je-accent {
+      background-color: #f97316;
+    }
+
+    /* Estilo para ícones */
+    .icon {
+      color: #f97316;
+      /* Laranja de destaque */
+    }
+
+    /* Cor customizada para o WhatsApp */
+    .bg-whatsapp {
+      background-color: #25D366;
+    }
+
+    .hover\:bg-whatsapp-dark:hover {
+      background-color: #1EBE55;
+    }
+
+    /* Animação para o botão WhatsApp */
+    @keyframes pulse-whatsapp {
+      0% {
+        transform: scale(1);
+        box-shadow: 0 0 0 0 rgba(37, 211, 102, 0.7);
+      }
+
+      70% {
+        transform: scale(1.05);
+        box-shadow: 0 0 0 10px rgba(37, 211, 102, 0);
+      }
+
+      100% {
+        transform: scale(1);
+        box-shadow: 0 0 0 0 rgba(37, 211, 102, 0);
+      }
+    }
+
+    .animate-pulse-whatsapp {
+      animation: pulse-whatsapp 2s infinite;
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- Ícones Lucide (Biblioteca leve) -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    // Função para substituir automaticamente os ícones Lucide
+    document.addEventListener('DOMContentLoaded', () => {
+      lucide.createIcons();
+    });
+  </script>
+
+  <!-- Constantes e Funções de Suporte para a API Gemini -->
+  <script>
+    // Variáveis globais para API (usando modelo com Google Search Grounding)
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+    const apiKey = "";
+    const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+
+    // Função para processar a consulta do usuário
+    async function processUserQuery(userInput) {
+      try {
+        const payload = {
+          contents: [{
+            parts: [{
+              text: `Você é um assistente especializado em impermeabilização e construção civil. 
+                     Responda de forma profissional e técnica sobre: ${userInput}`
+            }]
+          }],
+          safety_settings: {
+            category: "HARM_CATEGORY_HARASSMENT",
+            threshold: "BLOCK_MEDIUM_AND_ABOVE"
+          },
+          generation_config: {
+            temperature: 0.7,
+            topK: 40,
+            topP: 0.95,
+            maxOutputTokens: 1024,
+          }
+        };
+
+        const response = await fetchWithExponentialBackoff(API_URL, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(payload)
+        });
+
+        const data = await response.json();
+        return data.candidates[0].content.parts[0].text;
+      } catch (error) {
+        console.error('Erro ao processar consulta:', error);
+        return 'Desculpe, ocorreu um erro ao processar sua consulta. Por favor, tente novamente.';
+      }
+    }
+
+    // Função para atualizar a interface com a resposta
+    function updateChatInterface(response) {
+      const chatOutput = document.getElementById('chat-output');
+      if (chatOutput) {
+        const messageDiv = document.createElement('div');
+        messageDiv.className = 'bg-white rounded-lg p-4 shadow-md mb-4';
+        messageDiv.innerHTML = marked.parse(response);
+        chatOutput.appendChild(messageDiv);
+        chatOutput.scrollTop = chatOutput.scrollHeight;
+      }
+    }
+
+    // Função de utilidade para implementar Exponential Backoff (necessário para APIs)
+    const fetchWithExponentialBackoff = async (url, options, maxRetries = 5) => {
+      for (let attempt = 0; attempt < maxRetries; attempt++) {
+        try {
+          const response = await fetch(url, options);
+          if (response.ok) {
+            return response;
+          }
+          if (response.status === 429 && attempt < maxRetries - 1) {
+            const delay = Math.pow(2, attempt) * 1000 + Math.random() * 1000;
+            console.warn(`Tentativa ${attempt + 1} falhou (status ${response.status}). Tentando novamente em ${delay.toFixed(0)}ms...`);
+            await new Promise(resolve => setTimeout(resolve, delay));
+            continue;
+          }
+          throw new Error(`Erro na API: ${response.statusText} (${response.status})`);
+        } catch (error) {
+          if (attempt === maxRetries - 1) throw error;
+          const delay = Math.pow(2, attempt) * 1000 + Math.random() * 1000;
+          console.error(`Erro na Tentativa ${attempt + 1}: ${error.message}. Tentando novamente em ${delay.toFixed(0)}ms...`);
+          await new Promise(resolve => setTimeout(resolve, delay));
+        }
+      }
+      throw new Error("Falha na chamada da API após várias tentativas.");
+    };
+  </script>
+
+  <!-- Cabeçalho Fixo (Navbar) -->
+  <header class="sticky top-0 z-50 bg-white shadow-lg">
+    <nav class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex justify-between items-center h-20">
+        <!-- Logo -->
+        <a href="#home" class="flex-shrink-0 flex items-center">
+          <!-- Placeholder para o Logo JE_impermeabilização.jpg -->
+          <img src="JE_impermeabilização.jpg" alt="Logo JE Impermeabilização" class="h-10 w-auto rounded-lg shadow-md">
+          <span class="ml-3 text-xl font-extrabold text-je-primary tracking-tight hidden sm:block">JE
+            IMPERMEABILIZAÇÃO</span>
+        </a>
+
+        <!-- Links de Navegação (Desktop) -->
+        <div class="hidden sm:ml-6 sm:flex sm:space-x-8">
+          <a href="#home"
+            class="text-je-primary hover:text-je-accent px-3 py-2 rounded-md text-sm font-medium transition duration-150">Início</a>
+          <a href="#about"
+            class="text-je-primary hover:text-je-accent px-3 py-2 rounded-md text-sm font-medium transition duration-150">Quem
+            Somos</a>
+          <a href="#services"
+            class="text-je-primary hover:text-je-accent px-3 py-2 rounded-md text-sm font-medium transition duration-150">Serviços</a>
+          <a href="#clients"
+            class="text-je-primary hover:text-je-accent px-3 py-2 rounded-md text-sm font-medium transition duration-150">Clientes</a>
+          <a href="#contact"
+            class="bg-je-accent text-white hover:bg-orange-600 px-4 py-2 rounded-full text-sm font-medium transition duration-150 shadow-lg">Contato</a>
+        </div>
+
+        <!-- Botão Menu (Mobile) -->
+        <div class="sm:hidden">
+          <button id="mobile-menu-button"
+            class="inline-flex items-center justify-center p-2 rounded-md text-je-primary hover:text-je-accent hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-je-accent"
+            aria-controls="mobile-menu" aria-expanded="false">
+            <span class="sr-only">Abrir menu principal</span>
+            <!-- Ícone de menu (hambúrguer) -->
+            <i data-lucide="menu" class="h-6 w-6"></i>
+          </button>
+        </div>
+      </div>
+    </nav>
+
+    <!-- Menu Mobile -->
+    <div class="sm:hidden hidden" id="mobile-menu">
+      <div class="px-2 pt-2 pb-3 space-y-1">
+        <a href="#home"
+          class="text-je-primary hover:bg-gray-50 block px-3 py-2 rounded-md text-base font-medium">Início</a>
+        <a href="#about" class="text-je-primary hover:bg-gray-50 block px-3 py-2 rounded-md text-base font-medium">Quem
+          Somos</a>
+        <a href="#services"
+          class="text-je-primary hover:bg-gray-50 block px-3 py-2 rounded-md text-base font-medium">Serviços</a>
+        <a href="#clients"
+          class="text-je-primary hover:bg-gray-50 block px-3 py-2 rounded-md text-base font-medium">Clientes</a>
+        <a href="#contact"
+          class="bg-je-accent text-white block px-3 py-2 rounded-md text-base font-medium mt-2">Contato</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- 1. Seção HOME (Hero) -->
+    <section id="home" class="hero-bg text-white py-20 sm:py-32 overflow-hidden shadow-2xl">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+        <h1 class="text-4xl sm:text-6xl font-extrabold tracking-tight">
+          JE IMPERMEABILIZAÇÃO
+        </h1>
+        <p class="mt-4 text-xl sm:text-2xl text-indigo-200 max-w-3xl mx-auto">
+          **Soluções completas em Impermeabilização e Construção Civil**
+        </p>
+        <p class="mt-6 text-lg text-indigo-300 max-w-4xl mx-auto">
+          Proteja seu patrimônio contra vazamentos, infiltrações e patologias estruturais. Mais de **10 anos de
+          experiência** para sua segurança e tranquilidade em todo o território nacional.
+        </p>
+        <div class="mt-10">
+          <a href="#contact"
+            class="bg-je-accent text-white text-lg font-semibold px-8 py-4 rounded-full shadow-xl hover:bg-orange-600 transition duration-300 transform hover:scale-105 inline-flex items-center space-x-2">
+            <i data-lucide="message-square-text" class="h-6 w-6"></i>
+            <span>Solicite um Orçamento Gratuito</span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Seção QUEM SOMOS -->
+    <section id="about" class="py-16 sm:py-24 bg-white">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="lg:grid lg:grid-cols-2 lg:gap-12 lg:items-center">
+          <div class="relative mb-10 lg:mb-0">
+            <!-- Imagem de Placeholder (Substituindo a imagem 2 do PDF - Consulta) -->
+            <img src="JE_impermeabilização.jpg" alt="Equipe de Profissionais e Consultoria"
+              class="rounded-2xl shadow-2xl w-full h-auto object-cover transform transition duration-500 hover:scale-105"
+              onerror="this.onerror=null;this.src='https://placehold.co/600x400/1e3a8a/ffffff?text=JE+Impermeabilizacao';">
+            <div class="absolute inset-0 bg-je-primary opacity-20 rounded-2xl"></div>
+          </div>
+          <div>
+            <span class="text-je-accent font-semibold text-sm uppercase">Nossa História e Compromisso</span>
+            <h2 class="mt-2 text-3xl font-extrabold text-gray-900 sm:text-4xl">
+              JE Impermeabilização: Experiência e Confiança
+            </h2>
+            <p class="mt-4 text-lg text-gray-600">
+              A JE Impermeabilização atua em parceria com a **REFORMX**, uma empresa especializada em Manutenção civil,
+              Laudos de engenharia e Regularizações em indústrias, residências e comércios de diversos portes e
+              segmentos.
+            </p>
+            <p class="mt-4 text-lg text-gray-600">
+              Com vasto conhecimento em reformas e laudos em condomínios, indústrias e residências, nossa equipe é
+              formada por **profissionais com mais de 10 anos de experiência no mercado**.
+            </p>
+            <p class="mt-4 text-lg font-semibold text-je-primary">
+              Prestamos serviços de forma técnica e precisa para a **solução de patologias** como vazamentos,
+              rachaduras, trincas, revitalizações imobiliárias e adequações de vigências estaduais em todo o
+              **território nacional**.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. Seção SERVIÇOS -->
+    <section id="services" class="py-16 sm:py-24 bg-gray-50">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="text-center">
+          <span class="text-je-accent font-semibold text-sm uppercase">O que fazemos de melhor</span>
+          <h2 class="mt-2 text-3xl font-extrabold text-gray-900 sm:text-4xl">
+            Nossas Soluções Especializadas
+          </h2>
+        </div>
+
+        <div class="mt-12 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+
+          <!-- Cartão 1: Impermeabilização -->
+          <div
+            class="bg-white p-8 rounded-xl shadow-lg hover:shadow-xl transition duration-300 border-t-4 border-je-primary">
+            <i data-lucide="droplets" class="icon h-10 w-10"></i>
+            <h3 class="mt-4 text-xl font-bold text-je-primary">Impermeabilização Completa</h3>
+            <p class="mt-2 text-gray-600 text-sm">Proteção essencial para a durabilidade do seu imóvel.</p>
+            <ul class="mt-4 space-y-2 text-gray-700 text-sm list-disc pl-5">
+              <li>Impermeabilização de lajes e floreiras.</li>
+              <li>Aplicação de manta asfáltica e poliméricos.</li>
+              <li>Fundações e contenção de vazamentos.</li>
+            </ul>
+          </div>
+
+          <!-- Cartão 2: Engenharia e Manutenção -->
+          <div
+            class="bg-white p-8 rounded-xl shadow-lg hover:shadow-xl transition duration-300 border-t-4 border-je-primary">
+            <i data-lucide="construction" class="icon h-10 w-10"></i>
+            <h3 class="mt-4 text-xl font-bold text-je-primary">Engenharia e Manutenção Civil</h3>
+            <p class="mt-2 text-gray-600 text-sm">Diagnóstico preciso e solução para patologias.</p>
+            <ul class="mt-4 space-y-2 text-gray-700 text-sm list-disc pl-5">
+              <li>Laudos de engenharia com ART.</li>
+              <li>Solução para recalque estrutural, rachaduras e trincas.</li>
+              <li>Retrofit em Condomínios e Manutenção Geral.</li>
+            </ul>
+          </div>
+
+          <!-- Cartão 3: Reformas e Acabamentos -->
+          <div
+            class="bg-white p-8 rounded-xl shadow-lg hover:shadow-xl transition duration-300 border-t-4 border-je-primary">
+            <i data-lucide="paint-roller" class="icon h-10 w-10"></i>
+            <h3 class="mt-4 text-xl font-bold text-je-primary">Reformas, Pintura e Acabamentos</h3>
+            <p class="mt-2 text-gray-600 text-sm">Do básico ao acabamento de alto padrão.</p>
+            <ul class="mt-4 space-y-2 text-gray-700 text-sm list-disc pl-5">
+              <li>Pintura de fachadas (incluindo rapel) e pisos em epóxi.</li>
+              <li>Instalações Elétricas, Hidráulicas e Automação.</li>
+              <li>Gesso Drywall, Forros, Divisórias e Revestimentos.</li>
+            </ul>
+          </div>
+
+          <!-- Cartão 4: Projetos e Regularizações -->
+          <div
+            class="bg-white p-8 rounded-xl shadow-lg hover:shadow-xl transition duration-300 border-t-4 border-je-primary md:col-span-1 lg:col-span-2 mx-auto max-w-xl lg:max-w-full">
+            <i data-lucide="file-check-2" class="icon h-10 w-10"></i>
+            <h3 class="mt-4 text-xl font-bold text-je-primary">Projetos e Regularizações</h3>
+            <p class="mt-2 text-gray-600 text-sm">Garantia de que sua obra está em conformidade com a lei.</p>
+            <ul class="mt-4 space-y-2 text-gray-700 text-sm list-disc pl-5">
+              <li>Projetos de Engenharia (estrutural, hidráulico, elétrico).</li>
+              <li>Projeto e Aprovação de AVCB (Bombeiros) e CLCB.</li>
+              <li>Regularizações municipais e estaduais de reformas e obras.</li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- Seção LLM: Consultoria Rápida JE ✨ -->
+        <div class="mt-16 pt-10 border-t border-gray-200">
+          <div class="text-center">
+            <h3 class="text-2xl font-bold text-je-primary inline-flex items-center space-x-2">
+              <i data-lucide="sparkles" class="h-6 w-6 text-je-accent"></i>
+              <span>Consultoria Rápida de Patologias ✨</span>
+              <i data-lucide="sparkles" class="h-6 w-6 text-je-accent"></i>
+            </h3>
+            <p class="mt-2 text-lg text-gray-600 max-w-2xl mx-auto">
+              Descreva o problema em seu imóvel (infiltração, rachadura, etc.) e nossa IA, com base em conhecimento
+              técnico e pesquisa em tempo real, fará uma análise preliminar.
+            </p>
+          </div>
+
+          <div class="mt-8 max-w-3xl mx-auto bg-white p-8 rounded-xl shadow-2xl border border-je-accent">
+            <label for="patology-input" class="block text-sm font-medium text-gray-700">Descreva o seu problema (ex:
+              "Tenho uma mancha de umidade no teto da garagem", "Quais os tipos de manta asfáltica?")</label>
+            <textarea id="patology-input" rows="3"
+              class="mt-1 block w-full px-4 py-3 border border-gray-300 rounded-md shadow-sm focus:ring-je-accent focus:border-je-accent"
+              placeholder="Descreva aqui..."></textarea>
+
+            <button id="analyze-button"
+              class="mt-4 w-full flex justify-center py-3 px-4 border border-transparent rounded-md shadow-sm text-base font-medium text-white bg-je-accent hover:bg-orange-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-je-accent transition duration-150 transform hover:scale-[1.01] disabled:opacity-50 disabled:cursor-not-allowed">
+              <i data-lucide="scan" class="h-5 w-5 mr-2"></i>
+              Analisar com IA
+            </button>
+
+            <!-- Área de Resultados -->
+            <div id="loading-indicator" class="mt-4 text-center hidden">
+              <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-je-primary inline-block"></div>
+              <p class="text-je-primary mt-2">Aguarde, nossa IA está analisando o problema...</p>
+            </div>
+
+            <div id="analysis-result" class="mt-4 p-4 bg-gray-50 rounded-lg border border-gray-200 hidden">
+              <h4 class="font-bold text-je-primary mb-2 flex items-center">
+                <i data-lucide="bot" class="h-5 w-5 mr-2 text-je-accent"></i>
+                Diagnóstico Preliminar da IA:
+              </h4>
+              <div id="ai-response" class="text-gray-800 text-sm leading-relaxed"></div>
+              <div id="ai-sources" class="mt-3 pt-3 border-t border-gray-200 text-xs text-gray-500"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-12 text-center">
+          <a href="#contact"
+            class="bg-je-primary text-white text-lg font-semibold px-8 py-3 rounded-full shadow-lg hover:bg-blue-900 transition duration-300 transform hover:scale-105 inline-flex items-center space-x-2">
+            <i data-lucide="award" class="h-5 w-5"></i>
+            <span>Equipe Especializada e Mão de Obra Civil</span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Seção CLIENTES -->
+    <section id="clients" class="py-16 sm:py-24 bg-white">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+        <span class="text-je-accent font-semibold text-sm uppercase">Nossos Parceiros de Sucesso</span>
+        <h2 class="mt-2 text-3xl font-extrabold text-gray-900 sm:text-4xl mb-12">
+          Clientes que Confiam em Nossa Qualidade
+        </h2>
+
+        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-8 items-center justify-items-center">
+          <!-- Logotipos dos Clientes (Nomes estilizados como placeholders de logo) -->
+          <div class="p-4 grayscale hover:grayscale-0 transition duration-300 opacity-70 hover:opacity-100">
+            <p class="text-xl font-bold text-gray-700">Helbor</p>
+          </div>
+          <div class="p-4 grayscale hover:grayscale-0 transition duration-300 opacity-70 hover:opacity-100">
+            <p class="text-xl font-bold text-gray-700">TOLEDO FERRARI</p>
+          </div>
+          <div class="p-4 grayscale hover:grayscale-0 transition duration-300 opacity-70 hover:opacity-100">
+            <p class="text-xl font-bold text-gray-700">HBR REALTY</p>
+          </div>
+          <div class="p-4 grayscale hover:grayscale-0 transition duration-300 opacity-70 hover:opacity-100">
+            <p class="text-xl font-bold text-gray-700">CCMC</p>
+          </div>
+          <div class="p-4 grayscale hover:grayscale-0 transition duration-300 opacity-70 hover:opacity-100">
+            <p class="text-xl font-bold text-gray-700">Real Park Mogi II</p>
+          </div>
+          <div class="p-4 grayscale hover:grayscale-0 transition duration-300 opacity-70 hover:opacity-100">
+            <p class="text-xl font-bold text-gray-700">EMAGRECENTRO</p>
+          </div>
+          <div class="p-4 grayscale hover:grayscale-0 transition duration-300 opacity-70 hover:opacity-100">
+            <p class="text-xl font-bold text-gray-700">RESTAURAÇÃO VERTICAL</p>
+          </div>
+          <div class="p-4 grayscale hover:grayscale-0 transition duration-300 opacity-70 hover:opacity-100">
+            <p class="text-xl font-bold text-gray-700">SUNVILLE Stilo</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. Seção CONTATO -->
+    <section id="contact" class="py-16 sm:py-24 hero-bg text-white">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="lg:grid lg:grid-cols-2 lg:gap-12">
+          <!-- Informações de Contato -->
+          <div>
+            <span class="text-orange-300 font-semibold text-sm uppercase">Fale Conosco</span>
+            <h2 class="mt-2 text-3xl font-extrabold sm:text-4xl">
+              Solicite um Orçamento Sem Compromisso
+            </h2>
+            <p class="mt-4 text-lg text-indigo-200">
+              Preencha o formulário ou entre em contato diretamente com nosso especialista. Estamos prontos para atender
+              seu projeto em todo o Brasil.
+            </p>
+
+            <div class="mt-8 space-y-6">
+              <div class="flex items-center space-x-4">
+                <i data-lucide="user" class="h-6 w-6 text-je-accent"></i>
+                <p class="text-lg">**Pessoa de Contato:** Eduardo Henrique</p>
+              </div>
+              <div class="flex items-center space-x-4">
+                <i data-lucide="phone" class="h-6 w-6 text-je-accent"></i>
+                <p class="text-lg">**Telefone:** <a href="tel:+55119947371102" class="hover:underline">(11) 9
+                    94737-1102</a></p>
+              </div>
+              <div class="flex items-center space-x-4">
+                <i data-lucide="mail" class="h-6 w-6 text-je-accent"></i>
+                <p class="text-lg">**E-mail:** <a href="mailto:dhuhenrique12@gmail.com"
+                    class="hover:underline">dhuhenrique12@gmail.com</a></p>
+              </div>
+              <div class="flex items-center space-x-4">
+                <i data-lucide="briefcase" class="h-6 w-6 text-je-accent"></i>
+                <p class="text-lg">**CNPJ:** 43.026.607/0001-53</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Formulário de Contato -->
+          <div class="mt-12 lg:mt-0 bg-white p-8 rounded-xl shadow-2xl">
+            <form id="contact-form" class="space-y-6">
+              <div>
+                <label for="name" class="block text-sm font-medium text-gray-700">Seu Nome</label>
+                <input type="text" id="name" name="name" required
+                  class="mt-1 block w-full px-4 py-3 border border-gray-300 rounded-md shadow-sm focus:ring-je-accent focus:border-je-accent">
+              </div>
+              <div>
+                <label for="email" class="block text-sm font-medium text-gray-700">Seu E-mail</label>
+                <input type="email" id="email" name="email" required
+                  class="mt-1 block w-full px-4 py-3 border border-gray-300 rounded-md shadow-sm focus:ring-je-accent focus:border-je-accent">
+              </div>
+              <div>
+                <label for="phone" class="block text-sm font-medium text-gray-700">Telefone</label>
+                <input type="tel" id="phone" name="phone"
+                  class="mt-1 block w-full px-4 py-3 border border-gray-300 rounded-md shadow-sm focus:ring-je-accent focus:border-je-accent">
+              </div>
+              <div>
+                <label for="message" class="block text-sm font-medium text-gray-700">Mensagem e Detalhes do
+                  Projeto</label>
+                <textarea id="message" name="message" rows="4" required
+                  class="mt-1 block w-full px-4 py-3 border border-gray-300 rounded-md shadow-sm focus:ring-je-accent focus:border-je-accent"></textarea>
+              </div>
+              <div id="form-message" class="text-center font-semibold hidden"></div>
+              <div>
+                <button type="submit"
+                  class="w-full flex justify-center py-3 px-4 border border-transparent rounded-md shadow-sm text-base font-medium text-white bg-je-accent hover:bg-orange-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-je-accent transition duration-150">
+                  Enviar Solicitação
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Rodapé -->
+  <footer class="bg-gray-800 text-white py-12">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+      <div class="flex justify-center mb-6 space-x-6">
+        <!-- Links de rodapé (repetindo a navegação para fácil acesso) -->
+        <a href="#home" class="text-gray-300 hover:text-je-accent text-sm">Início</a>
+        <a href="#about" class="text-gray-300 hover:text-je-accent text-sm">Quem Somos</a>
+        <a href="#services" class="text-gray-300 hover:text-je-accent text-sm">Serviços</a>
+        <a href="#contact" class="text-gray-300 hover:text-je-accent text-sm">Contato</a>
+      </div>
+      <p class="text-sm text-gray-400">&copy; 2024 JE Impermeabilização. Todos os direitos reservados.</p>
+      <p class="text-sm text-gray-400 mt-1">Parceria com REFORMX | CNPJ: 43.026.607/0001-53</p>
+    </div>
+  </footer>
+
+  <!-- Botão Flutuante WhatsApp (Fixo no canto inferior direito) -->
+  <a href="https://wa.me/55119947371102?text=Ol%C3%A1%2C%20gostaria%20de%20solicitar%20um%20or%C3%A7amento%20para%20servi%C3%A7os%20de%20impermeabiliza%C3%A7%C3%A3o%20e%20constru%C3%A7%C3%A3o%20civil."
+    target="_blank"
+    class="fixed bottom-6 right-6 z-50 bg-whatsapp hover:bg-whatsapp-dark text-white p-4 rounded-full shadow-xl transition duration-300 transform hover:scale-110 flex items-center space-x-2 animate-pulse-whatsapp">
+    <i data-lucide="message-square-text" class="h-8 w-8"></i>
+    <span class="hidden sm:inline text-lg font-semibold">Fale pelo WhatsApp</span>
+  </a>
+
+  <!-- JavaScript para Interatividade e LLM -->
+  <script>
+    // Lógica do Menu Mobile
+    document.getElementById('mobile-menu-button').addEventListener('click', function () {
+      var menu = document.getElementById('mobile-menu');
+      var isExpanded = this.getAttribute('aria-expanded') === 'true' || false;
+      this.setAttribute('aria-expanded', !isExpanded);
+      menu.classList.toggle('hidden', isExpanded);
+    });
+
+    // Fechar menu mobile ao clicar em um link
+    const mobileLinks = document.querySelectorAll('#mobile-menu a');
+    mobileLinks.forEach(link => {
+      link.addEventListener('click', () => {
+        const menu = document.getElementById('mobile-menu');
+        const button = document.getElementById('mobile-menu-button');
+        button.setAttribute('aria-expanded', 'false');
+        menu.classList.add('hidden');
+      });
+    });
+
+    // Simulação de envio de formulário (apenas para feedback visual)
+    document.getElementById('contact-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      const messageDiv = document.getElementById('form-message');
+      messageDiv.classList.remove('hidden');
+      messageDiv.classList.remove('text-red-500');
+      messageDiv.classList.add('text-green-600');
+      messageDiv.textContent = 'Mensagem enviada com sucesso! Em breve, Eduardo Henrique entrará em contato.';
+
+      setTimeout(() => {
+        this.reset();
+        messageDiv.classList.add('hidden');
+      }, 3000);
+    });
+
+
+    // Lógica da Funcionalidade LLM (Consultoria Rápida)
+    const analyzeButton = document.getElementById('analyze-button');
+    const patologyInput = document.getElementById('patology-input');
+    const loadingIndicator = document.getElementById('loading-indicator');
+    const analysisResultDiv = document.getElementById('analysis-result');
+    const aiResponseDiv = document.getElementById('ai-response');
+    const aiSourcesDiv = document.getElementById('ai-sources');
+
+    // Função para processar a resposta da API (extrair texto e fontes)
+    const processResponse = (result) => {
+      const candidate = result.candidates?.[0];
+
+      if (!candidate || !candidate.content?.parts?.[0]?.text) {
+        return { text: "Desculpe, não foi possível gerar uma análise para esta consulta.", sources: [] };
+      }
+
+      const text = candidate.content.parts[0].text;
+      let sources = [];
+      const groundingMetadata = candidate.groundingMetadata;
+
+      if (groundingMetadata && groundingMetadata.groundingAttributions) {
+        sources = groundingMetadata.groundingAttributions
+          .map(attribution => ({
+            uri: attribution.web?.uri,
+            title: attribution.web?.title,
+          }))
+          .filter(source => source.uri && source.title)
+          .slice(0, 3); // Limita a 3 fontes para concisão
+      }
+
+      return { text, sources };
+    };
+
+    // Função principal que chama o Gemini
+    const callGeminiApi = async (query) => {
+      const systemPrompt = `Você é um consultor técnico especializado em construção civil e impermeabilização, atuando em nome da JE Impermeabilização. Sua função é dar uma análise preliminar, técnica, concisa (máximo 100 palavras) e não vinculante sobre a patologia descrita pelo usuário ou o tema técnico solicitado. Sempre finalize a resposta indicando a seção 'Serviços' e a 'Contato' da JE Impermeabilização como próximos passos. Responda em Português do Brasil.`;
+
+      const payload = {
+        contents: [{ parts: [{ text: query }] }],
+        tools: [{ "google_search": {} }],
+        systemInstruction: {
+          parts: [{ text: systemPrompt }]
+        },
+      };
+
+      const options = {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      };
+
+      try {
+        const response = await fetchWithExponentialBackoff(API_URL, options);
+        const result = await response.json();
+        return processResponse(result);
+      } catch (error) {
+        console.error("Erro ao chamar a API Gemini:", error);
+        throw new Error("Não foi possível conectar com o serviço de análise de IA. Tente novamente mais tarde.");
+      }
+    };
+
+    // Configuração do chat ao carregar a página
+    document.addEventListener('DOMContentLoaded', function () {
+      const chatForm = document.getElementById('chat-form');
+      const chatInput = document.getElementById('chat-input');
+
+      chatForm.addEventListener('submit', async function (e) {
+        e.preventDefault();
+        const userInput = chatInput.value.trim();
+        if (!userInput) return;
+
+        // Adiciona a mensagem do usuário
+        const chatOutput = document.getElementById('chat-output');
+        const userMessage = document.createElement('div');
+        userMessage.className = 'bg-gray-100 rounded-lg p-4 shadow-md mb-4 ml-auto max-w-[80%]';
+        userMessage.textContent = userInput;
+        chatOutput.appendChild(userMessage);
+
+        // Limpa o input
+        chatInput.value = '';
+
+        // Mostra indicador de digitação
+        const typingIndicator = document.createElement('div');
+        typingIndicator.className = 'bg-gray-50 rounded-lg p-4 shadow-md mb-4 animate-pulse';
+        typingIndicator.textContent = 'Processando sua consulta...';
+        chatOutput.appendChild(typingIndicator);
+
+        try {
+          // Processa a consulta
+          const response = await processUserQuery(userInput);
+
+          // Remove o indicador de digitação
+          typingIndicator.remove();
+
+          // Adiciona a resposta
+          updateChatInterface(response);
+        } catch (error) {
+          typingIndicator.remove();
+          updateChatInterface('Desculpe, ocorreu um erro ao processar sua consulta. Por favor, tente novamente.');
+        }
+
+        // Rola para o final do chat
+        chatOutput.scrollTop = chatOutput.scrollHeight;
+      });
+    });
+      }
+    };
+
+    analyzeButton.addEventListener('click', async () => {
+      const query = patologyInput.value.trim();
+      if (!query) {
+        aiResponseDiv.innerHTML = "Por favor, descreva seu problema antes de analisar.";
+        analysisResultDiv.classList.remove('hidden');
+        aiSourcesDiv.classList.add('hidden');
+        return;
+      }
+
+      // UI Feedback
+      analyzeButton.disabled = true;
+      loadingIndicator.classList.remove('hidden');
+      analysisResultDiv.classList.add('hidden');
+      aiSourcesDiv.innerHTML = '';
+      aiResponseDiv.innerHTML = '';
+
+      try {
+        const { text, sources } = await callGeminiApi(query);
+
+        aiResponseDiv.innerHTML = text.replace(/\n/g, '<br>'); // Converte quebras de linha
+
+        if (sources.length > 0) {
+          let sourcesHtml = 'Fonte de pesquisa: ';
+          sources.forEach((source, index) => {
+            sourcesHtml += `<a href="${source.uri}" target="_blank" class="text-indigo-600 hover:text-indigo-500 underline text-xs">${source.title || source.uri.substring(0, 30) + '...'}</a>${index < sources.length - 1 ? ', ' : ''}`;
+          });
+          aiSourcesDiv.innerHTML = sourcesHtml;
+          aiSourcesDiv.classList.remove('hidden');
+        } else {
+          aiSourcesDiv.classList.add('hidden');
+        }
+
+        analysisResultDiv.classList.remove('hidden');
+
+      } catch (error) {
+        aiResponseDiv.innerHTML = `<p class="text-red-500">${error.message}</p>`;
+        analysisResultDiv.classList.remove('hidden');
+      } finally {
+        loadingIndicator.classList.add('hidden');
+        analyzeButton.disabled = false;
+      }
+    });
+  </script>
+
+</body>
+
+</html>
